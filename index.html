@@ -347,19 +347,22 @@ async function imageJpeg(file) {
   throw new Error('big');
 }
 async function upload(files) {
+  const at = { month, kind }, who = auth.user.id;   // 올리는 동안 달이나 종류를 바꿔도 처음 고른 곳에 저장(2026-12-25: 뒤 파일이 다른 달로 들어가던 것)
   for (const f of files) {
     const name = f.name || '파일';
+    if (!auth || auth.user.id !== who) return toast('로그인이 바뀌어 ' + name + '부터는 올리지 않았어요');
     toast(name + ' 올리는 중…');
-    let body = { token: auth.token, month, kind, name };
+    let body = { token: auth.token, ...at, name };
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(name)) body.data = await imageJpeg(f), body.name = name.replace(/\.[^.]+$/, '') + '.jpg';
       else if (/\.txt$/i.test(name) || f.type === 'text/plain') body.text = decodeText(await f.arrayBuffer()).slice(0, 20000);
       else if (/\.(pdf|hwp|hwpx)$/i.test(name)) { if (f.size > FILE_MAX) { toast(name + ': 파일이 너무 커요(약 500KB까지)'); continue; } body.data = b64(await f.arrayBuffer()); }
       else { toast(name + ': ' + ERRS.bad_type); continue; }
     } catch (e) { toast(name + (/\.hei[cf]$/i.test(name) ? ': 이 브라우저는 HEIC 사진을 못 열어요. 아이폰 설정 > 카메라 > 포맷에서 ‘높은 호환성’으로 찍거나 JPG로 바꿔 올려 주세요' : ': 읽지 못했어요(사진이 너무 크거나 형식이 달라요)')); continue; }
+    if (!auth || auth.user.id !== who) return toast('로그인이 바뀌어 ' + name + '부터는 올리지 않았어요');
     const r = await api('alogSave', body);
     if (!r.ok) { toast(name + ': ' + errMsg(r.error)); if (r.error === 'bad_token') return; continue; }
-    toast(name + ' 올렸어요');
+    toast(name + (at.month !== month ? ' ' + mKo(at.month) + '에' : '') + ' 올렸어요');
   }
   load();
 }
